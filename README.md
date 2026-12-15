@@ -78,7 +78,7 @@ nutrigas/
 ### 1. Clonar el repositorio
 
 ```bash
-git clone https://github.com/BenjaminP-H/nutrigas.git
+git clone https://github.com/nutrigas-unt/nutrigas.git
 cd nutrigas
 git checkout develop
 ```
