@@ -1,19 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using Nutrigas.Api.Models;
 
 namespace Nutrigas.Api.Data;
 
 /// <summary>
 /// Contexto principal de Entity Framework Core para PostgreSQL (Npgsql).
-/// Entidades base planificadas en Documento de Organización Técnica v0.4 ([DEMO-01]):
-/// - UsuariosAdmin (id, nombre, email, password_hash, rol, activo)
-/// - Colaboradores (id, dni único, nombre_completo, carrera, estado, fecha_inscripcion)
-/// - Turnos (id, fecha, horario, cupo_minimo, cupo_maximo, estado, motivo_estado)
-/// - TurnoColaboradores (id, turno_id, colaborador_id, fecha_reserva, estado)
-/// - DiasBloqueados (id, fecha, tipo, motivo, usuario_admin_id)
-/// - PlanillasBiodigestor (id, turno_id, colaborador_id, kilos_residuos, litros_biol, ph, temperatura, fecha_carga)
-/// - RegistroActividad (id, colaborador_id, turno_id, asistio, horas_registradas, fecha)
-/// - ImagenesCarrusel (id, titulo, url_imagen, orden, activo, usuario_admin_id)
-/// - EstadisticasPublicas (id, periodo, indicador, valor, unidad, fecha_referencia, usuario_admin_id)
 /// </summary>
 public class NutrigasDbContext : DbContext
 {
@@ -22,9 +13,90 @@ public class NutrigasDbContext : DbContext
     {
     }
 
-    // TODO [DEMO-01]: Declarar DbSet<T> para cada una de las 9 entidades principales y configurar restricciones en OnModelCreating.
+    public DbSet<UsuarioAdmin> UsuariosAdmin => Set<UsuarioAdmin>();
+    public DbSet<Colaborador> Colaboradores => Set<Colaborador>();
+    public DbSet<Turno> Turnos => Set<Turno>();
+    public DbSet<TurnoColaborador> TurnoColaboradores => Set<TurnoColaborador>();
+    public DbSet<DiaBloqueado> DiasBloqueados => Set<DiaBloqueado>();
+    public DbSet<PlanillaBiodigestor> PlanillasBiodigestor => Set<PlanillaBiodigestor>();
+    public DbSet<RegistroActividad> RegistroActividad => Set<RegistroActividad>();
+    public DbSet<ImagenCarrusel> ImagenesCarrusel => Set<ImagenCarrusel>();
+    public DbSet<EstadisticaPublica> EstadisticasPublicas => Set<EstadisticaPublica>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        // Índices únicos obligatorios
+        modelBuilder.Entity<UsuarioAdmin>()
+            .HasIndex(u => u.Email)
+            .IsUnique();
+
+        modelBuilder.Entity<Colaborador>()
+            .HasIndex(c => c.Dni)
+            .IsUnique();
+
+        modelBuilder.Entity<DiaBloqueado>()
+            .HasIndex(d => d.Fecha)
+            .IsUnique();
+
+        modelBuilder.Entity<TurnoColaborador>()
+            .HasIndex(tc => new { tc.TurnoId, tc.ColaboradorId })
+            .IsUnique();
+
+        // Relaciones explícitas con comportamiento seguro ante borrado
+        modelBuilder.Entity<TurnoColaborador>()
+            .HasOne(tc => tc.Turno)
+            .WithMany(t => t.TurnoColaboradores)
+            .HasForeignKey(tc => tc.TurnoId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<TurnoColaborador>()
+            .HasOne(tc => tc.Colaborador)
+            .WithMany(c => c.TurnoColaboradores)
+            .HasForeignKey(tc => tc.ColaboradorId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<DiaBloqueado>()
+            .HasOne(d => d.UsuarioAdmin)
+            .WithMany(u => u.DiasBloqueados)
+            .HasForeignKey(d => d.UsuarioAdminId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<PlanillaBiodigestor>()
+            .HasOne(p => p.Turno)
+            .WithMany(t => t.PlanillasBiodigestor)
+            .HasForeignKey(p => p.TurnoId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<PlanillaBiodigestor>()
+            .HasOne(p => p.Colaborador)
+            .WithMany(c => c.PlanillasBiodigestor)
+            .HasForeignKey(p => p.ColaboradorId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<RegistroActividad>()
+            .HasOne(r => r.Colaborador)
+            .WithMany(c => c.RegistrosActividad)
+            .HasForeignKey(r => r.ColaboradorId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<RegistroActividad>()
+            .HasOne(r => r.Turno)
+            .WithMany(t => t.RegistrosActividad)
+            .HasForeignKey(r => r.TurnoId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<ImagenCarrusel>()
+            .HasOne(i => i.UsuarioAdmin)
+            .WithMany(u => u.ImagenesCarrusel)
+            .HasForeignKey(i => i.UsuarioAdminId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<EstadisticaPublica>()
+            .HasOne(e => e.UsuarioAdmin)
+            .WithMany(u => u.EstadisticasPublicas)
+            .HasForeignKey(e => e.UsuarioAdminId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
