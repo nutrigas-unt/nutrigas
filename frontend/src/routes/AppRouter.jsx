@@ -4,6 +4,8 @@ import { ProtectedRoute } from './ProtectedRoute';
 import PublicLayout from '../layouts/PublicLayout';
 import App from '../App';
 import LoginPage from '../pages/auth/LoginPage';
+import TurnosPage from '../pages/turnos/TurnosPage';
+import PlanillaBiodigestorPage from '../pages/planilla/PlanillaBiodigestorPage';
 import { NutrigasLogo } from '../assets/NutrigasLogo';
 
 function SimulatorPlaceholder() {
@@ -60,15 +62,36 @@ function PrivateDashboard({ title, subtitle, modules }) {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {modules.map((item) => (
-            <div
-              key={item.name}
-              className="rounded-xl border border-nutrigas-sky/25 bg-white/5 p-5 space-y-2"
-            >
-              <h2 className="font-semibold text-nutrigas-lime text-base">{item.name}</h2>
-              <p className="text-xs text-white/75">{item.desc}</p>
-            </div>
-          ))}
+          {modules.map((item) => {
+            const cardContent = (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-semibold text-nutrigas-lime text-base">{item.name}</h2>
+                  {item.to && (
+                    <span className="text-xs text-nutrigas-sky font-medium">Abrir →</span>
+                  )}
+                </div>
+                <p className="text-xs text-white/75">{item.desc}</p>
+              </>
+            );
+
+            return item.to ? (
+              <Link
+                key={item.name}
+                to={item.to}
+                className="rounded-xl border border-nutrigas-sky/35 bg-white/5 p-5 space-y-2 hover:border-nutrigas-lime/70 hover:bg-white/10 transition block"
+              >
+                {cardContent}
+              </Link>
+            ) : (
+              <div
+                key={item.name}
+                className="rounded-xl border border-nutrigas-sky/25 bg-white/5 p-5 space-y-2 opacity-80"
+              >
+                {cardContent}
+              </div>
+            );
+          })}
 
           {isAdminInfo && (
             <div className="rounded-xl border border-nutrigas-yellow/40 bg-nutrigas-yellow/10 p-5 space-y-2">
@@ -115,10 +138,12 @@ export function AppRouter() {
                     {
                       name: 'Calendario de Turnos',
                       desc: 'Reserva y baja de turnos de lunes a viernes (cupo 2 a 3, máximo 1 por semana).',
+                      to: '/colaborador/turnos',
                     },
                     {
                       name: 'Planilla del Biodigestor',
                       desc: 'Carga mobile-first de kilos de residuos, litros de biol, pH, temperatura y asistencia.',
+                      to: '/colaborador/planilla',
                     },
                     {
                       name: 'Mis Horas y Actividad',
@@ -126,6 +151,24 @@ export function AppRouter() {
                     },
                   ]}
                 />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/colaborador/turnos"
+            element={
+              <ProtectedRoute allowedRoles={['colaborador']}>
+                <TurnosPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/colaborador/planilla"
+            element={
+              <ProtectedRoute allowedRoles={['colaborador']}>
+                <PlanillaBiodigestorPage />
               </ProtectedRoute>
             }
           />
@@ -141,6 +184,7 @@ export function AppRouter() {
                     {
                       name: 'Turnos y Paros',
                       desc: 'Gestión de calendario, cupos y bloqueo de días por feriado o paro con aviso.',
+                      to: '/admin/turnos',
                     },
                     {
                       name: 'Colaboradores (DNI)',
@@ -149,9 +193,28 @@ export function AppRouter() {
                     {
                       name: 'Planillas y Reportes',
                       desc: 'Revisión/edición de registros del biodigestor y exportación CSV/Excel.',
+                      to: '/admin/planillas',
                     },
                   ]}
                 />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/admin/turnos"
+            element={
+              <ProtectedRoute allowedRoles={['admin-general', 'admin-informatico']}>
+                <TurnosPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/admin/planillas"
+            element={
+              <ProtectedRoute allowedRoles={['admin-general', 'admin-informatico']}>
+                <PlanillaBiodigestorPage />
               </ProtectedRoute>
             }
           />
