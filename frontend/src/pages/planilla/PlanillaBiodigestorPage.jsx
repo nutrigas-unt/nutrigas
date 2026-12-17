@@ -18,6 +18,11 @@ export default function PlanillaBiodigestorPage() {
   const isAdmin = user?.rol === 'admin-general' || user?.rol === 'admin-informatico';
   const backPath = isAdmin ? '/admin' : '/colaborador';
 
+  const listaAsistencia =
+    user?.dni && !COLABORADORES_DEMO.some((c) => c.dni === user.dni)
+      ? [{ dni: user.dni, nombre: user.nombre }, ...COLABORADORES_DEMO]
+      : COLABORADORES_DEMO;
+
   const [fecha, setFecha] = useState(getTodayISO());
   const [kilosResiduos, setKilosResiduos] = useState('');
   const [litrosBiol, setLitrosBiol] = useState('');
@@ -240,7 +245,7 @@ export default function PlanillaBiodigestorPage() {
                 Asistencia de colaboradores presentes
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {COLABORADORES_DEMO.map((colab) => {
+                {listaAsistencia.map((colab) => {
                   const checked = presentes.includes(colab.dni);
                   return (
                     <label
