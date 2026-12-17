@@ -46,6 +46,7 @@ builder.Services.AddDbContext<NutrigasDbContext>(options =>
     options.UseNpgsql(connectionString));
 
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IPlanillaService, PlanillaService>();
 
 var jwtSection = builder.Configuration.GetSection("Jwt");
 var jwtKey = jwtSection["Key"] ?? throw new InvalidOperationException("La clave Jwt:Key no está configurada.");
