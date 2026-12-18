@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Nutrigas.Api.Interfaces;
 
 namespace Nutrigas.Api.Controllers;
 
@@ -10,9 +11,53 @@ namespace Nutrigas.Api.Controllers;
 [Route("api/[controller]")]
 public class TurnosController : ControllerBase
 {
+    private const int MaxDiasRango = 366;
+
+    private readonly ICalendarioService _calendarioService;
+
+    public TurnosController(ICalendarioService calendarioService)
+    {
+        _calendarioService = calendarioService;
+    }
+
     [HttpGet("status")]
     public IActionResult GetStatus()
     {
         return Ok(new { module = "Turnos", cards = new[] { "DEMO-06", "DEMO-07", "DEMO-08" }, status = "Inicializado" });
+    }
+
+    [HttpGet("calendario")]
+    public async Task<IActionResult> ObtenerCalendario(
+        [FromQuery] DateOnly desde,
+        [FromQuery] DateOnly hasta)
+    {
+        if (desde == default || hasta == default)
+        {
+            return BadRequest(new
+            {
+                message = "Debe indicar las fechas desde y hasta."
+            });
+        }
+
+        if (desde > hasta)
+        {
+            return BadRequest(new
+            {
+                message = "La fecha desde no puede ser posterior a hasta."
+            });
+        }
+
+        if (hasta.DayNumber - desde.DayNumber + 1 > MaxDiasRango)
+        {
+            return BadRequest(new
+            {
+                message = $"El rango consultado no puede superar los {MaxDiasRango} días."
+            });
+        }
+
+        var calendario = await _calendarioService
+            .ObtenerCalendarioAsync(desde, hasta);
+
+        return Ok(calendario);
     }
 }
