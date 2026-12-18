@@ -16,11 +16,45 @@ function writeMockPlanillas(list) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
 }
 
+// Adapta PlanillaResponseDto del backend al formato que usa la UI
+// (fecha, cargadoPor, asistencia[]) para que el historial se vea igual que en modo mock.
+function mapPlanillaFromApi(item) {
+  const nombre = item.colaboradorNombre || 'Colaborador';
+  const asistente = item.colaboradorDni ? `${nombre} (${item.colaboradorDni})` : nombre;
+  return {
+    id: item.id,
+    fecha: item.fechaTurno,
+    cargadoPor: nombre,
+    kilosResiduos: item.kilosResiduos,
+    litrosBiol: item.litrosBiol,
+    ph: item.ph,
+    temperatura: item.temperatura,
+    asistencia: item.asistio ? [asistente] : [],
+    observaciones: item.observaciones || '',
+    creadoEn: item.fechaCarga,
+  };
+}
+
+// Arma el cuerpo esperado por CreatePlanillaRequestDto (POST /api/planillas).
+function mapPlanillaToApi(payload) {
+  return {
+    fecha: payload.fecha,
+    kilosResiduos: payload.kilosResiduos,
+    litrosBiol: payload.litrosBiol,
+    ph: payload.ph,
+    temperatura: payload.temperatura,
+    asistio: true,
+    observaciones: payload.observaciones || null,
+    ...(payload.colaboradorId ? { colaboradorId: payload.colaboradorId } : {}),
+  };
+}
+
 export async function getPlanillas(token) {
   if (USE_MOCK) {
     return readMockPlanillas();
   }
-  return apiRequest('/planillas', { token });
+  const data = await apiRequest('/planillas', { token });
+  return Array.isArray(data) ? data.map(mapPlanillaFromApi) : [];
 }
 
 export async function crearPlanilla(payload, token) {
@@ -36,9 +70,12 @@ export async function crearPlanilla(payload, token) {
     return updated;
   }
 
-  return apiRequest('/planillas', {
+  await apiRequest('/planillas', {
     method: 'POST',
     token,
-    body: JSON.stringify(payload),
+    body: JSON.stringify(mapPlanillaToApi(payload)),
   });
+
+  // El backend devuelve solo la planilla creada: recargamos el historial completo.
+  return getPlanillas(token);
 }

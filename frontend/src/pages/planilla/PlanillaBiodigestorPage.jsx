@@ -322,7 +322,7 @@ export default function PlanillaBiodigestorPage() {
                     <span>Temp: <strong>{item.temperatura} °C</strong></span>
                   </div>
                   <p className="text-white/70">
-                    Presentes: {item.asistencia.join(', ')}
+                    Presentes: {(item.asistencia || []).join(', ')}
                   </p>
                   {item.observaciones && (
                     <p className="text-white/60 italic">"{item.observaciones}"</p>
