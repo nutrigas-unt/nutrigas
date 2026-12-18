@@ -1,24 +1,25 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5149/api';
 
-export async function apiRequest(endpoint, options = {}) {
+export async function apiRequest(endpoint, { token, headers, ...options } = {}) {
   const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
 
   const config = {
+    ...options,
     headers: {
       'Content-Type': 'application/json',
-      ...options.headers,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...headers,
     },
-    ...options,
   };
 
   const response = await fetch(url, config);
+  const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.message || `Error HTTP ${response.status}`);
+    throw new Error(data?.message || `Error HTTP ${response.status}`);
   }
 
-  return response.json();
+  return data;
 }
 
 export { API_BASE_URL };

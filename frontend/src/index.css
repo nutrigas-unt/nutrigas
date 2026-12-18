@@ -5,6 +5,17 @@
   --color-nutrigas-lime: #CBEA3B;
   --color-nutrigas-sky: #8BC8F5;
   --color-nutrigas-yellow: #F4D44D;
-  --font-display: "Carelia", Georgia, serif;
-  --font-sans: "Poppins", system-ui, sans-serif;
+
+  --font-display: "Carelia", Georgia, "Times New Roman", serif;
+  --font-sans: "Poppins", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+  }
+
+  h1, .font-brand {
+    font-family: var(--font-display);
+  }
 }
