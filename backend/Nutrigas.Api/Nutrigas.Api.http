@@ -1,6 +1,221 @@
 @Nutrigas.Api_HostAddress = http://localhost:5149
 
-GET {{Nutrigas.Api_HostAddress}}/weatherforecast/
+# Requests de prueba para [DEMO-04] Inscripción y aprobación de colaboradores.
+# Ejecutalos en orden, de arriba hacia abajo. Usan los datos de la semilla (DbSeeder).
+# Los tokens se capturan automáticamente de las respuestas de login (# @name ...).
+# Nota: cambiá @dniNuevo si ya lo usaste (el DNI no se puede repetir).
+
+@dniNuevo = 45678901
+
+### ============================================================
+### 0. Estado del módulo
+### ============================================================
+GET {{Nutrigas.Api_HostAddress}}/api/colaboradores/status
 Accept: application/json
+
+### ============================================================
+### 1. Inscripción pública (sin token) -> 201, estado "pendiente"
+### ============================================================
+# @name inscripcion
+POST {{Nutrigas.Api_HostAddress}}/api/colaboradores/inscripcion
+Content-Type: application/json
+
+{
+  "dni": "{{dniNuevo}}",
+  "nombreCompleto": "Ana Pérez",
+  "carrera": "Ingeniería Agronómica"
+}
+
+### 1b. Mismo DNI otra vez -> 409 (duplicado)
+POST {{Nutrigas.Api_HostAddress}}/api/colaboradores/inscripcion
+Content-Type: application/json
+
+{
+  "dni": "{{dniNuevo}}",
+  "nombreCompleto": "Otra Persona",
+  "carrera": "Biotecnología"
+}
+
+### 1c. Mismo DNI con puntos (45.678.901) -> 409 (se normaliza a dígitos)
+POST {{Nutrigas.Api_HostAddress}}/api/colaboradores/inscripcion
+Content-Type: application/json
+
+{
+  "dni": "45.678.901",
+  "nombreCompleto": "Otra Persona",
+  "carrera": "Biotecnología"
+}
+
+### 1d. DNI de la semilla en estado "baja" (42000222) -> 409
+POST {{Nutrigas.Api_HostAddress}}/api/colaboradores/inscripcion
+Content-Type: application/json
+
+{
+  "dni": "42000222",
+  "nombreCompleto": "Colaborador Dado de Baja",
+  "carrera": "Ingeniería Química"
+}
+
+### 1e. DNI inválido (letras / largo incorrecto) -> 400
+POST {{Nutrigas.Api_HostAddress}}/api/colaboradores/inscripcion
+Content-Type: application/json
+
+{
+  "dni": "abc123",
+  "nombreCompleto": "Ana Pérez",
+  "carrera": "Ingeniería Agronómica"
+}
+
+### 1f. Campos obligatorios vacíos -> 400
+POST {{Nutrigas.Api_HostAddress}}/api/colaboradores/inscripcion
+Content-Type: application/json
+
+{
+  "dni": "",
+  "nombreCompleto": "",
+  "carrera": ""
+}
+
+### 1g. Intento de colarse como habilitado: "estado" se ignora -> queda "pendiente"
+POST {{Nutrigas.Api_HostAddress}}/api/colaboradores/inscripcion
+Content-Type: application/json
+
+{
+  "dni": "46000111",
+  "nombreCompleto": "Intento Habilitado",
+  "carrera": "Ingeniería Agronómica",
+  "estado": "habilitado"
+}
+
+### ============================================================
+### 2. Login del colaborador ANTES de ser habilitado -> 403 (pendiente)
+### ============================================================
+POST {{Nutrigas.Api_HostAddress}}/api/auth/login-dni
+Content-Type: application/json
+
+{
+  "dni": "{{dniNuevo}}"
+}
+
+### ============================================================
+### 3. Login de administrador (semilla) -> guarda el token
+### ============================================================
+# @name loginAdmin
+POST {{Nutrigas.Api_HostAddress}}/api/auth/login-admin
+Content-Type: application/json
+
+{
+  "email": "admin@nutrigas.unt.edu.ar",
+  "password": "Nutrigas2026!"
+}
+
+###
+@adminToken = {{loginAdmin.response.body.$.token}}
+
+### 3b. Login de admin-informatico (semilla)
+# @name loginInformatico
+POST {{Nutrigas.Api_HostAddress}}/api/auth/login-admin
+Content-Type: application/json
+
+{
+  "email": "informatico@nutrigas.unt.edu.ar",
+  "password": "Nutrigas2026!"
+}
+
+### 3c. Login de colaborador habilitado de la semilla (para probar permisos)
+# @name loginColaborador
+POST {{Nutrigas.Api_HostAddress}}/api/auth/login-dni
+Content-Type: application/json
+
+{
+  "dni": "40123456"
+}
+
+###
+@colaboradorToken = {{loginColaborador.response.body.$.token}}
+
+### ============================================================
+### 4. Listado (solo admins)
+### ============================================================
+### 4a. Sin token -> 401
+GET {{Nutrigas.Api_HostAddress}}/api/colaboradores
+Accept: application/json
+
+### 4b. Con token de colaborador -> 403
+GET {{Nutrigas.Api_HostAddress}}/api/colaboradores
+Accept: application/json
+Authorization: Bearer {{colaboradorToken}}
+
+### 4c. Con token de admin: todos -> 200
+GET {{Nutrigas.Api_HostAddress}}/api/colaboradores
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### 4d. Solo postulantes pendientes -> 200
+GET {{Nutrigas.Api_HostAddress}}/api/colaboradores?estado=pendiente
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### 4e. Filtro por estado inexistente -> 400
+GET {{Nutrigas.Api_HostAddress}}/api/colaboradores?estado=inventado
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### ============================================================
+### 5. Habilitar / dar de baja
+### Reemplazá el id (1) por el id real que devuelve el listado (4d).
+### ============================================================
+@colaboradorId = 4
+
+### 5a. Habilitar sin token -> 401
+PATCH {{Nutrigas.Api_HostAddress}}/api/colaboradores/{{colaboradorId}}/habilitar
+
+### 5b. Habilitar con token de colaborador -> 403
+PATCH {{Nutrigas.Api_HostAddress}}/api/colaboradores/{{colaboradorId}}/habilitar
+Authorization: Bearer {{colaboradorToken}}
+
+### 5c. Habilitar con token de admin -> 200, estado "habilitado"
+PATCH {{Nutrigas.Api_HostAddress}}/api/colaboradores/{{colaboradorId}}/habilitar
+Authorization: Bearer {{adminToken}}
+
+### 5d. Habilitar de nuevo -> 409 (ya estaba habilitado)
+PATCH {{Nutrigas.Api_HostAddress}}/api/colaboradores/{{colaboradorId}}/habilitar
+Authorization: Bearer {{adminToken}}
+
+### 5e. Id inexistente -> 404
+PATCH {{Nutrigas.Api_HostAddress}}/api/colaboradores/99999/habilitar
+Authorization: Bearer {{adminToken}}
+
+### ============================================================
+### 6. Criterio de aceptación: tras habilitar, login inmediato -> 200 + token
+### ============================================================
+POST {{Nutrigas.Api_HostAddress}}/api/auth/login-dni
+Content-Type: application/json
+
+{
+  "dni": "{{dniNuevo}}"
+}
+
+### ============================================================
+### 7. Dar de baja -> 200, estado "baja"
+### ============================================================
+PATCH {{Nutrigas.Api_HostAddress}}/api/colaboradores/{{colaboradorId}}/baja
+Authorization: Bearer {{adminToken}}
+
+### 7b. Dar de baja de nuevo -> 409
+PATCH {{Nutrigas.Api_HostAddress}}/api/colaboradores/{{colaboradorId}}/baja
+Authorization: Bearer {{adminToken}}
+
+### 7c. Login tras la baja -> 403 (acceso denegado)
+POST {{Nutrigas.Api_HostAddress}}/api/auth/login-dni
+Content-Type: application/json
+
+{
+  "dni": "{{dniNuevo}}"
+}
+
+### 7d. Re-habilitar (la baja es reversible) -> 200
+PATCH {{Nutrigas.Api_HostAddress}}/api/colaboradores/{{colaboradorId}}/habilitar
+Authorization: Bearer {{adminToken}}
 
 ###
